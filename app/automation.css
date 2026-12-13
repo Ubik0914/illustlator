@@ -1,0 +1,239 @@
+/* ---- 整列・分布 ---- */
+.modal.align-modal {
+  width: 240px;
+  min-width: 0;
+}
+
+.align-group-label {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin: 2px 0 4px;
+}
+
+.align-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 30px);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.align-grid button {
+  width: 30px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-panel-header);
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.align-grid button:hover {
+  border-color: var(--accent);
+}
+
+/* ---- クイックアクセス ---- */
+.quick-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 6px;
+}
+
+.quick-tools button,
+.auto-action-head button,
+.quick-order-row button {
+  width: 24px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.quick-tools button:hover:not(:disabled),
+.auto-action-head button:hover:not(:disabled),
+.quick-order-row button:hover:not(:disabled) {
+  background: var(--border-light);
+}
+
+.auto-action-head button:disabled,
+.quick-order-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.quick-tools button.recording {
+  color: #e05050;
+  border-color: #e05050;
+}
+
+.auto-action-head button.active {
+  color: var(--accent);
+}
+
+/* 件数で幅が変わって並びがずれないよう、幅を決めておく */
+.quick-recording {
+  width: 72px;
+  color: #e05050;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 4px;
+}
+
+.quick-grid button {
+  height: 26px;
+  padding: 0 6px;
+  background: var(--bg-panel-header);
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-grid button:hover {
+  border-color: var(--accent);
+}
+
+.quick-empty {
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 4px 0;
+}
+
+/* ---- クイックアクセスの設定・オートアクション・ワークスペース ---- */
+.modal.quick-access-modal,
+.modal.auto-action-modal,
+.modal.workspace-modal {
+  width: 380px;
+  max-width: min(380px, calc(100vw - 24px));
+}
+
+.quick-section-label {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin: 8px 0 4px;
+}
+
+.quick-order {
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 2px 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.quick-order-row,
+.workspace-row,
+.auto-action-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+}
+
+.quick-order-row span,
+.workspace-name,
+.auto-action-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.quick-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.auto-action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.auto-action-row input,
+.auto-action-row select,
+.workspace-row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  color: var(--text);
+  padding: 4px 6px;
+}
+
+.auto-action-row button,
+.workspace-row button {
+  background: var(--bg-panel-header);
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  color: var(--text);
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.auto-action-row button.primary,
+.workspace-row button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.workspace-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.auto-action-steps {
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  word-break: break-all;
+}
+
+.auto-action-list,
+.workspace-list {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.auto-action-item {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}

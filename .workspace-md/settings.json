@@ -1,0 +1,14 @@
+{
+  "betaFeatures": false,
+  "showDotDirs": false,
+  "showClaudeMd": false,
+  "showImages": false,
+  "searchSort": "name",
+  "noteFont": "system",
+  "interfaceFont": "system",
+  "codeFont": "system",
+  "noteFontSize": 16,
+  "noteWidth": 100,
+  "publicReadonly": false,
+  "autosaveDelayMs": 5000
+}

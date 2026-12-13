@@ -1,0 +1,82 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            args: ""
+          - os: windows-latest
+            args: ""
+          - os: macos-latest
+            args: "--target universal-apple-darwin"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches package.json
+        shell: bash
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf rpm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build -- ${{ matrix.args }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+      - name: Collect bundles
+        shell: bash
+        run: |
+          mkdir bundles
+          find src-tauri/target -path '*release/bundle/*' -type f \
+            \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.exe' -o -name '*.msi' \
+               -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' \) \
+            ! -name 'linuxdeploy*' -exec cp {} bundles/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ runner.os }}
+          path: bundles
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: bundle-*
+          merge-multiple: true
+      - run: node scripts/latest-json.mjs out "$GITHUB_REF_NAME"
+      - name: Release in this repository
+        run: gh release create "$GITHUB_REF_NAME" -t "illust $GITHUB_REF_NAME" --generate-notes out/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Release in the public distribution repository
+        if: env.RELEASES_TOKEN != ''
+        run: gh release create "$GITHUB_REF_NAME" -R Ubik0914/illust-releases -t "illust $GITHUB_REF_NAME" -n "illust $GITHUB_REF_NAME" out/*
+        env:
+          GH_TOKEN: ${{ env.RELEASES_TOKEN }}

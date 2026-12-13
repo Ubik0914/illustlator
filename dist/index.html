@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>illust</title>
+    <script type="module" crossorigin src="/assets/index-CdzwL_rA.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D83nT-YH.css">
+  </head>
+  <body>
+    <header>
+      <strong>illust</strong>
+      <span id="version"></span>
+      <button data-command="new">新規</button>
+      <button data-command="open">開く</button>
+      <button data-command="save">保存</button>
+      <button data-command="save-as">別名保存</button>
+      <button data-command="import">画像読込</button>
+      <button data-command="export-png">PNG</button>
+      <button data-command="export-jpeg">JPEG</button>
+      <button data-command="export-webp">WebP</button>
+      <button data-command="undo" title="Ctrl+Z">元に戻す</button>
+      <button data-command="redo" title="Ctrl+Y">やり直し</button>
+      <button data-command="zoom-out" title="縮小">−</button>
+      <button data-command="zoom-in" title="拡大">+</button>
+      <button data-command="rotate-left" title="左回転">↺</button>
+      <button data-command="rotate-right" title="右回転">↻</button>
+      <button data-command="fit" title="Ctrl+0">全体</button>
+      <span id="size-label"></span>
+      <span id="status" role="status"></span>
+      <button data-command="update">更新を確認</button>
+    </header>
+    <main>
+      <nav>
+        <button data-tool="pen" title="ペン (P)">ペン</button>
+        <button data-tool="pencil" title="鉛筆 (N)">鉛筆</button>
+        <button data-tool="eraser" title="消しゴム (E)">消し</button>
+        <button data-tool="eyedropper" title="スポイト (I / Alt)">スポイト</button>
+        <button data-tool="hand" title="移動 (H / Space)">移動</button>
+      </nav>
+      <div id="stage">
+        <canvas id="screen"></canvas>
+        <div id="cursor" hidden></div>
+      </div>
+      <aside>
+        <section>
+          <div id="sv"><div id="sv-knob"></div></div>
+          <input id="hue" type="range" min="0" max="359" aria-label="色相" />
+          <div class="row"><span id="swatch"></span><input id="hex" size="8" aria-label="カラーコード" /></div>
+        </section>
+        <section id="brush-panel">
+          <label>サイズ <output id="size-value"></output><input id="size" type="range" min="100" max="2236" /></label>
+          <label>不透明度 <output id="opacity-value"></output><input id="opacity" type="range" min="1" max="100" /></label>
+          <label>手ブレ補正 <output id="stabilize-value"></output><input id="stabilize" type="range" min="0" max="100" /></label>
+          <label class="check"><input id="antialias" type="checkbox" />アンチエイリアス</label>
+          <label class="check"><input id="pressure-size" type="checkbox" />筆圧でサイズ</label>
+          <label class="check"><input id="pressure-opacity" type="checkbox" />筆圧で濃さ</label>
+        </section>
+        <section class="grow">
+          <div class="row"><select id="blend" aria-label="合成モード"></select></div>
+          <label>レイヤー不透明度<input id="layer-opacity" type="range" min="0" max="100" /></label>
+          <div class="row">
+            <button data-command="layer-add">追加</button>
+            <button data-command="layer-remove">削除</button>
+            <button data-command="layer-up" title="上へ">↑</button>
+            <button data-command="layer-down" title="下へ">↓</button>
+            <button data-command="layer-merge" title="Ctrl+E">結合</button>
+          </div>
+          <ul id="layers"></ul>
+        </section>
+      </aside>
+    </main>
+    <dialog id="new-dialog">
+      <form method="dialog">
+        <label>幅 <input id="new-width" type="number" min="1" max="8192" value="1600" /></label>
+        <label>高さ <input id="new-height" type="number" min="1" max="8192" value="1200" /></label>
+        <div class="row">
+          <button value="cancel">キャンセル</button>
+          <button value="ok">作成</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
