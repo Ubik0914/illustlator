@@ -22,6 +22,12 @@ import {
 } from '@/plugins/manifest';
 import type { TextContent } from '@/engine/text';
 import { normalizeWorkspaces, type Workspace } from '@/automation/workspace';
+import { normalizeToolbarLayout } from '@/state/toolbarLayout';
+import {
+  DEFAULT_TOOL_SETTINGS,
+  normalizeToolSettings,
+  type ToolSettingsMap,
+} from '@/state/toolSettings';
 import {
   normalizeAutoActions,
   normalizeQuickAccess,
@@ -427,6 +433,7 @@ export function normalizePanelLayout(raw: unknown): PanelLayout {
   if (!stored || !Array.isArray(stored.left) || !Array.isArray(stored.right)) {
     return DEFAULT_PANEL_LAYOUT;
   }
+  // 道具箱の配置を持たない前の版の保存は、既定の配置（左端に縦）で読む
   const seen = new Set<PanelId>();
   const sanitize = (ids: unknown[]): PanelId[] =>
     ids.filter((id): id is PanelId => {
@@ -469,6 +476,7 @@ export function normalizePanelLayout(raw: unknown): PanelLayout {
       typeof stored.rightWidth === 'number' ? stored.rightWidth : DEFAULT_PANEL_LAYOUT.rightWidth,
     heights,
     hidden,
+    toolbar: normalizeToolbarLayout(stored.toolbar),
   };
 }
 
@@ -488,6 +496,7 @@ export interface ToolConfig {
   pressureOpacity: boolean;
   color: { h: number; s: number; v: number };
   activeBrushId: string;
+  toolSettings: ToolSettingsMap;
 }
 
 export async function saveToolConfig(config: ToolConfig): Promise<void> {
@@ -505,6 +514,15 @@ export async function loadToolConfig(): Promise<Partial<ToolConfig> | null> {
   if (!stored || typeof stored !== 'object') {
     return null;
   }
+  return parseToolConfig(stored);
+}
+
+/** 保存されていたペン・道具の設定を読める形に直す */
+export function parseToolConfig(raw: unknown): Partial<ToolConfig> | null {
+  const stored = (typeof raw === 'object' && raw !== null ? raw : null) as Partial<ToolConfig> | null;
+  if (!stored) {
+    return null;
+  }
   const config: Partial<ToolConfig> = {
     brushSize: pickNumber(stored.brushSize, 1, 500, 24),
     brushOpacity: pickNumber(stored.brushOpacity, 0.01, 1, 1),
@@ -517,6 +535,13 @@ export async function loadToolConfig(): Promise<Partial<ToolConfig> | null> {
     pressureSize: stored.pressureSize === true,
     pressureOpacity: stored.pressureOpacity === true,
   };
+  // 道具ごとの設定を持たない前の版の保存では、共通で使っていた値を全道具に入れる
+  config.toolSettings = normalizeToolSettings(stored.toolSettings, {
+    size: config.brushSize ?? DEFAULT_TOOL_SETTINGS.size,
+    opacity: config.brushOpacity ?? DEFAULT_TOOL_SETTINGS.opacity,
+    pressureSize: config.pressureSize ?? DEFAULT_TOOL_SETTINGS.pressureSize,
+    pressureOpacity: config.pressureOpacity ?? DEFAULT_TOOL_SETTINGS.pressureOpacity,
+  });
   if (['brush', 'eraser', 'blur', 'clone', 'fill', 'shape', 'select', 'eyedropper', 'hand'].includes(
     stored.tool as string,
   )) {

@@ -66,9 +66,6 @@ const PANEL_NAMES: Record<PanelId, string> = {
 
 type DropHint = { column: 'left' | 'right'; panelId?: PanelId; before?: boolean } | null;
 
-/** globals.css の .app の 1 列目と合わせる */
-const TOOL_COLUMN_PX = 56;
-
 export default function Page() {
   const initialized = useRef(false);
   const panelLayout = usePaintStore((state) => state.panelLayout);
@@ -161,16 +158,16 @@ export default function Page() {
       if (config.color) {
         store.setColor(config.color);
       }
-      store.setBrushSize(config.brushSize ?? 24);
-      store.setBrushOpacity(config.brushOpacity ?? 1);
+      // 太さ・不透明度・筆圧は道具ごとの一覧から戻す。選んだブラシの初期値より保存した値を優先する
+      if (config.toolSettings) {
+        store.setToolSettings(config.toolSettings);
+      }
       store.setSpacingRatio(config.spacingRatio ?? 0.01);
       store.setStabilizerStrength(config.stabilizerStrength ?? 20);
       store.setTaperIn(config.taperIn ?? 0);
       store.setTaperOut(config.taperOut ?? 0);
       store.setFillTolerance(config.fillTolerance ?? 32);
       store.setFillGapClose(config.fillGapClose ?? 0);
-      store.setPressureSize(config.pressureSize ?? true);
-      store.setPressureOpacity(config.pressureOpacity ?? false);
     });
     void loadProject()
       .then((restored) => {
@@ -194,6 +191,7 @@ export default function Page() {
     const unsubscribe = usePaintStore.subscribe((state, previous) => {
       const changed =
         state.tool !== previous.tool ||
+        state.toolSettings !== previous.toolSettings ||
         state.brushSize !== previous.brushSize ||
         state.brushOpacity !== previous.brushOpacity ||
         state.spacingRatio !== previous.spacingRatio ||
@@ -232,6 +230,7 @@ export default function Page() {
           pressureOpacity: current.pressureOpacity,
           color: current.color,
           activeBrushId: current.activeBrushId,
+          toolSettings: current.toolSettings,
         });
       }, 600);
     });
@@ -495,6 +494,9 @@ export default function Page() {
   const rightVisible = panelLayout.right.filter((id) => !panelLayout.hidden.includes(id));
   const leftWidth = leftVisible.length > 0 ? panelLayout.leftWidth : dragPanel ? 56 : 0;
   const rightWidth = rightVisible.length > 0 ? panelLayout.rightWidth : dragPanel ? 56 : 0;
+  // 道具箱を寄せた端の列（段）だけに、道具箱の太さぶんの幅を取る
+  const toolbar = panelLayout.toolbar;
+  const toolbarTrack = (dock: string) => `${toolbar.dock === dock ? toolbar.thickness : 0}px`;
 
   return (
     <div
@@ -503,6 +505,10 @@ export default function Page() {
         {
           '--left-w': `${leftWidth}px`,
           '--right-w': `${rightWidth}px`,
+          '--tools-left-w': toolbarTrack('left'),
+          '--tools-right-w': toolbarTrack('right'),
+          '--tools-top-h': toolbarTrack('top'),
+          '--tools-bottom-h': toolbarTrack('bottom'),
         } as React.CSSProperties
       }
     >
@@ -586,11 +592,13 @@ function ColumnSplitter({ side }: { side: 'left' | 'right' }) {
         }
         event.stopPropagation();
         const store = usePaintStore.getState();
+        // 道具箱を同じ側に寄せているときは、その幅ぶんを引くと列の幅になる
+        const toolbar = store.panelLayout.toolbar;
+        const toolbarWidth = toolbar.dock === side ? toolbar.thickness : 0;
         if (side === 'left') {
-          // 道具箱の幅ぶんを引くと、左の列の幅になる
-          store.setPanelWidth('left', event.clientX - TOOL_COLUMN_PX);
+          store.setPanelWidth('left', event.clientX - toolbarWidth);
         } else {
-          store.setPanelWidth('right', window.innerWidth - event.clientX);
+          store.setPanelWidth('right', window.innerWidth - event.clientX - toolbarWidth);
         }
       }}
       onPointerUp={(event) => {

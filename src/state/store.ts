@@ -12,6 +12,16 @@ import type { Hsv } from '@/util/color';
 import type { CurvePoint, LevelsConfig } from '@/engine/adjust';
 import { DEFAULT_GLOSS, type GlossConfig } from '@/engine/gloss';
 import type { PluginManifest } from '@/plugins/manifest';
+import {
+  clampOpacity,
+  clampSize,
+  patchToolSettings,
+  seedToolSettings,
+  toolSettingsKey,
+  type ToolSettings,
+  type ToolSettingsMap,
+} from '@/state/toolSettings';
+import { DEFAULT_TOOLBAR_LAYOUT, type ToolbarLayout } from '@/state/toolbarLayout';
 import type { MixKind } from '@/engine/mix';
 import type { PaperTextureKind } from '@/engine/texture';
 import { NO_DYNAMICS, type BrushDynamics } from '@/engine/dynamics';
@@ -97,6 +107,8 @@ export interface PanelLayout {
   rightWidth: number;
   heights: Partial<Record<PanelId, number>>;
   hidden: PanelId[];
+  // 道具箱の置き場所・並び・太さ
+  toolbar: ToolbarLayout;
 }
 
 export interface AppSettings {
@@ -126,6 +138,7 @@ export const DEFAULT_PANEL_LAYOUT: PanelLayout = {
   heights: {},
   // クイックアクセスは使う人だけがウィンドウメニューから出す
   hidden: ['quick'],
+  toolbar: DEFAULT_TOOLBAR_LAYOUT,
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -239,6 +252,9 @@ interface PaintState {
   activeBrushId: string;
   toolPresets: ToolPreset[];
   tool: ToolId;
+  // 道具ごとの太さ・不透明度・筆圧。brushSize・brushOpacity・pressureSize・pressureOpacity は
+  // いま選んでいる道具のぶんを写したもので、読む側はこちらを見る
+  toolSettings: ToolSettingsMap;
   brushSize: number;
   brushOpacity: number;
   spacingRatio: number;
@@ -339,6 +355,7 @@ interface PaintState {
   setActiveBrush: (id: string) => void;
   setToolPresets: (presets: ToolPreset[]) => void;
   setTool: (tool: ToolId) => void;
+  setToolSettings: (map: ToolSettingsMap) => void;
   setBrushSize: (value: number) => void;
   setBrushOpacity: (value: number) => void;
   setSpacingRatio: (value: number) => void;
@@ -384,6 +401,7 @@ interface PaintState {
   showNotice: (message: string) => void;
   clearNotice: () => void;
   setPanelLayout: (layout: PanelLayout) => void;
+  setToolbarLayout: (patch: Partial<ToolbarLayout>) => void;
   movePanel: (panel: PanelId, column: 'left' | 'right', index: number) => void;
   setPanelWidth: (column: 'left' | 'right', width: number) => void;
   setPanelHeight: (panel: PanelId, height: number | null) => void;
@@ -575,6 +593,7 @@ export const usePaintStore = create<PaintState>((set) => ({
   activeBrushId: 'builtin-hard-round',
   toolPresets: [],
   tool: 'brush',
+  toolSettings: seedToolSettings(),
   brushSize: 24,
   brushOpacity: 1,
   spacingRatio: 0.01,
@@ -876,19 +895,28 @@ export const usePaintStore = create<PaintState>((set) => ({
       // ペンの種類は先端の形だけでは決まらず、太さと筆圧の効き方まで含めて
       // ひとつの道具になる。標準の使い方を持つブラシは、選んだ時点でそこへ合わせる。
       // 持っていない項目は今の設定のままにする
+      // 当てるのはブラシの設定だけで、消しゴムなどほかの道具の設定は変えない
       const defaults = preset.defaults;
+      const current = state.toolSettings.brush;
+      const toolSettings = patchToolSettings(state.toolSettings, 'brush', {
+        size: defaults?.size !== undefined ? clampSize(defaults.size) : current.size,
+        opacity: defaults?.opacity !== undefined ? clampOpacity(defaults.opacity) : current.opacity,
+        pressureSize: defaults?.pressureSize ?? current.pressureSize,
+        pressureOpacity: defaults?.pressureOpacity ?? current.pressureOpacity,
+      });
       return {
         activeBrushId: id,
         spacingRatio: preset.spacingRatio,
-        brushSize: defaults?.size ?? state.brushSize,
-        brushOpacity: defaults?.opacity ?? state.brushOpacity,
-        pressureSize: defaults?.pressureSize ?? state.pressureSize,
-        pressureOpacity: defaults?.pressureOpacity ?? state.pressureOpacity,
+        ...withToolSettings(toolSettings, state.tool, state.quickMask),
       };
     }),
-  setTool: (tool) => set({ tool }),
-  setBrushSize: (value) => set({ brushSize: Math.min(500, Math.max(1, value)) }),
-  setBrushOpacity: (value) => set({ brushOpacity: Math.min(1, Math.max(0.01, value)) }),
+  setTool: (tool) =>
+    set((state) => ({ tool, ...withToolSettings(state.toolSettings, tool, state.quickMask) })),
+  setToolSettings: (map) =>
+    set((state) => withToolSettings(map, state.tool, state.quickMask)),
+  setBrushSize: (value) => set((state) => patchCurrentTool(state, { size: clampSize(value) })),
+  setBrushOpacity: (value) =>
+    set((state) => patchCurrentTool(state, { opacity: clampOpacity(value) })),
   setSpacingRatio: (value) => set({ spacingRatio: Math.min(2, Math.max(0.01, value)) }),
   setStabilizerStrength: (value) => set({ stabilizerStrength: Math.min(100, Math.max(0, value)) }),
   setTaperIn: (value) => set({ taperIn: Math.min(200, Math.max(0, value)) }),
@@ -948,7 +976,12 @@ export const usePaintStore = create<PaintState>((set) => ({
       const quickMask = !state.quickMask;
       const tool =
         quickMask && state.tool !== 'brush' && state.tool !== 'eraser' ? 'brush' : state.tool;
-      return { quickMask, tool, revision: state.revision + 1 };
+      return {
+        quickMask,
+        tool,
+        revision: state.revision + 1,
+        ...withToolSettings(state.toolSettings, tool, quickMask),
+      };
     }),
   setEditingMaskId: (id) => set({ editingMaskId: id }),
   setMobileDrawer: (drawer) => set({ mobileDrawer: drawer }),
@@ -970,6 +1003,10 @@ export const usePaintStore = create<PaintState>((set) => ({
     set((state) => ({ notice: message, noticeId: state.noticeId + 1 })),
   clearNotice: () => set({ notice: null }),
   setPanelLayout: (layout) => set({ panelLayout: layout }),
+  setToolbarLayout: (patch) =>
+    set((state) => ({
+      panelLayout: { ...state.panelLayout, toolbar: { ...state.panelLayout.toolbar, ...patch } },
+    })),
   movePanel: (panel, column, index) =>
     set((state) => {
       const left = state.panelLayout.left.filter((id) => id !== panel);
@@ -1005,8 +1042,9 @@ export const usePaintStore = create<PaintState>((set) => ({
       },
     })),
   setSettings: (patch) => set((state) => ({ settings: { ...state.settings, ...patch } })),
-  setPressureSize: (value) => set({ pressureSize: value }),
-  setPressureOpacity: (value) => set({ pressureOpacity: value }),
+  setPressureSize: (value) => set((state) => patchCurrentTool(state, { pressureSize: value })),
+  setPressureOpacity: (value) =>
+    set((state) => patchCurrentTool(state, { pressureOpacity: value })),
   setMixKind: (kind) => set({ mixKind: kind }),
   setPaperTexture: (kind) => set({ paperTexture: kind }),
   setPaperTextureStrength: (value) =>
@@ -1026,3 +1064,32 @@ export const usePaintStore = create<PaintState>((set) => ({
   setSavedAt: (time) => set({ savedAt: time }),
   setPalette: (palette) => set({ palette }),
 }));
+
+/**
+ * 道具ごとの設定の一覧と、いま選んでいる道具のぶんを写した値をまとめて返す。
+ * 道具を切り替えたときはこれで写し直す
+ */
+function withToolSettings(
+  toolSettings: ToolSettingsMap,
+  tool: ToolId,
+  quickMask: boolean,
+): Pick<PaintState, 'toolSettings' | 'brushSize' | 'brushOpacity' | 'pressureSize' | 'pressureOpacity'> {
+  const current = toolSettings[toolSettingsKey(tool, quickMask)];
+  return {
+    toolSettings,
+    brushSize: current.size,
+    brushOpacity: current.opacity,
+    pressureSize: current.pressureSize,
+    pressureOpacity: current.pressureOpacity,
+  };
+}
+
+/** いま選んでいる道具の設定だけを書き換える */
+function patchCurrentTool(state: PaintState, patch: Partial<ToolSettings>) {
+  const key = toolSettingsKey(state.tool, state.quickMask);
+  return withToolSettings(
+    patchToolSettings(state.toolSettings, key, patch),
+    state.tool,
+    state.quickMask,
+  );
+}
