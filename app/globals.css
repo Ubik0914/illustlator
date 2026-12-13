@@ -2878,3 +2878,19 @@ button:focus-visible {
   fill: #fff;
   stroke: #e05a5a;
 }
+
+/* レイヤーを持ち上げている間は「＋」を複製の受け口にする */
+.layer-actions-top button.layer-add {
+  min-width: 34px;
+  white-space: nowrap;
+}
+
+.layer-actions-top button.layer-add.drop-ready {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.layer-actions-top button.layer-add.drop-hover {
+  background: var(--accent);
+  color: #fff;
+}

@@ -136,6 +136,8 @@ const DELETE_ANIM_MS = 280;
 
 export function LayerPanel() {
   const [dragId, setDragId] = useState<string | null>(null);
+  // 持ち上げたレイヤーが「＋」の上にあるか。ここで離すと複製する
+  const [overDuplicate, setOverDuplicate] = useState(false);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
@@ -377,6 +379,9 @@ export function LayerPanel() {
     }
     pushLayerEntry('レイヤーを複製', copy, index + 1, 'add');
   };
+
+  // 持ち上げているもののうち、複製できるもの（フォルダーは複製に対応していない）
+  const duplicable = layers.find((entry) => entry.id === dragId && entry.kind !== 'folder');
 
   const addMask = (layer: LayerData) => {
     const mask = createMaskCanvas(docWidth, docHeight);
@@ -622,6 +627,7 @@ export function LayerPanel() {
           onDragEnd={() => {
             setDragId(null);
             setDropTarget(null);
+            setOverDuplicate(false);
           }}
         >
           {nested && <span className="layer-indent" />}
@@ -1066,8 +1072,30 @@ export function LayerPanel() {
   return (
     <div className="panel layer-panel">
       <div className="panel-actions layer-actions-top">
-        <button onClick={addLayer} {...tip('レイヤーを追加')}>
-          ＋
+        <button
+          className={`layer-add ${duplicable ? 'drop-ready' : ''} ${overDuplicate ? 'drop-hover' : ''}`}
+          onClick={addLayer}
+          onDragOver={(event) => {
+            if (!duplicable) {
+              return;
+            }
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            setOverDuplicate(true);
+            setDropTarget(null);
+          }}
+          onDragLeave={() => setOverDuplicate(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setOverDuplicate(false);
+            setDragId(null);
+            if (duplicable) {
+              duplicateLayer(duplicable);
+            }
+          }}
+          {...tip('レイヤーを追加（レイヤーを持ってくると複製）')}
+        >
+          {overDuplicate ? '複製' : '＋'}
         </button>
         <button onClick={addFolder} {...tip('フォルダーを追加')}>
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
